@@ -1,0 +1,15 @@
+# Raw/identifiable data and auth: never commit.
+private/
+raw/
+cache/
+*.pdf
+*.xlsx
+*.part
+*.tmp
+*source_manifest_private*
+*client_secret*
+*token*.json
+.env
+__pycache__/
+*.pyc
+.DS_Store
