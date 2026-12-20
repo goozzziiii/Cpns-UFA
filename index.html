@@ -1,2 +1,506 @@
-<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>CPNS Quant V11.0</title><link rel="stylesheet" href="assets/style.css"></head><body class="closed"><header><button onclick="document.body.classList.toggle('closed')">☰</button><div><strong>DECISION LAB / CPNS QUANT V11.0</strong><br><small>EMPIRICAL DECISION TERMINAL · CPNS 2024/2026</small></div><div style="flex:1"></div><button class="primary" onclick="run()">Run simulation</button></header><aside id="nav"></aside><main><section id="overview"><div class="panel"><small>DECISION INTELLIGENCE / V11</small><div class="hero">Formasi Decision Terminal</div><p class="muted" id="coverageLine"></p><p id="profileLine" class="muted"></p><div class="preset"><button onclick="openScore()">Ubah SKD</button><label class="dataset-select">Dataset <select id="dataset" onchange="switchDataset(this.value)"><option value="kimia">S1 Kimia / Umum · V10</option><option value="workbook">Workbook lintas prodi</option><option value="kementan">Kementan 2026 · 1.013 formasi</option><option value="custom">Database custom</option></select></label><label class="dataset-select">Prodi / jenjang <input id="eduFilter" placeholder="Contoh: KIMIA" onchange="applyEduFilter()"></label><label class="dataset-select">Kategori <select id="categoryFilter" onchange="applyEduFilter()"><option value="Umum">Umum</option><option value="">Semua (verifikasi syarat)</option><option value="Cumlaude">Cumlaude</option><option value="Disabilitas">Disabilitas</option><option value="Papua">Papua</option></select></label><button onclick="preset('balanced')">Balanced</button><button onclick="preset('conservative')">Conservative</button><button onclick="preset('optimistic')">Optimistic</button><button onclick="show('analytics');visuals()">Risk analytics</button><button onclick="show('historical')">Historical research</button></div></div><div class="muted" id="status">Siap menjalankan simulasi</div><progress id="progress" max="245" value="0"></progress><div class="panel" style="margin:12px 0"><div class="toolbar" style="align-items:center"><b>SIMULATION UNIVERSE</b><span id="scopeSummary" class="teal"></span><button onclick="show('universe')">Include / exclude instansi</button><button onclick="cancelRun()">Hentikan</button></div><small>Filter ini membatasi simulasi, bukan mengubah estimasi pesaing.</small></div><div class="cards" id="cards"></div><div class="layout"><div class="panel"><h2>FORMASI EXPLORER & RANKING</h2><div class="toolbar"><input id="search" placeholder="Cari jabatan / unit / instansi" oninput="render()"><select id="filter" onchange="render()"><option value="">Semua instansi</option></select><select id="sort" onchange="render()"><option value="robust">Robust score</option><option value="p10">P10 peluang</option><option value="p">Peluang model</option><option value="ratio">Rasio terendah</option><option value="q">Kuota terbesar</option></select><label><input type="checkbox" id="watchOnly" onchange="render()"> Watchlist</label></div><div class="scroll"><table><thead><tr><th>#</th><th>Jabatan / penempatan</th><th>Kuota</th><th>Est. pesaing</th><th>Robust</th><th>Peluang</th></tr></thead><tbody id="ranking"></tbody></table></div><div class="toolbar"><button onclick="page=Math.max(0,page-1);render(false)">‹</button><span id="pages"></span><button onclick="page++;render(false)">›</button></div></div><div id="detail" class="panel"><h2>ANALISIS FORMASI</h2>Pilih formasi setelah simulasi.</div></div></section><section id="universe" hidden><div class="panel"><h2>SIMULATION UNIVERSE</h2><p>Pilih instansi yang ingin disimulasikan. Filter prodi adalah pencarian teks, bukan verifikasi ijazah. Database lengkap tetap tersimpan.</p><div class="toolbar"><button onclick="setScope(true)">Pilih semua</button><button onclick="setScope(false)">Kosongkan</button><button class="primary" onclick="show('overview');run()">Simulasi pilihan</button></div><div id="scopeList"></div><p id="scopeCount" class="teal"></p></div></section><section id="settings" hidden><div class="panel"><h2>MODEL SETTINGS</h2><p class="muted">SKD = TWK + TIU + TKP. Ambang default hanya asumsi konfigurasi, verifikasi aturan seleksi.</p><div id="fields"></div><button onclick="save();run()" class="primary">Simpan & simulasi</button><button onclick="resetScores()">Preset skor 450</button><p class="warn">Kalibrasi historis opsional menggunakan profil yang cocok dan sampel memadai. Parameter jumlah pelamar, SKB pribadi, serta skor 2026 tetap asumsi. Semua peluang bersifat kondisional.</p></div></section><section id="data" hidden><div class="panel"><h2>DATA CENTER · FORMASI</h2><p>Override jumlah pesaing final (termasuk pengguna), satu baris per ID: <code>id;jumlah</code>. Kosongkan untuk kembali ke estimasi.</p><textarea id="overrides"></textarea><button onclick="applyOverrides()">Validasi & simpan</button><button onclick="download('formasi.json',JSON.stringify(rows,null,2))">Export database</button><button onclick="exportResults()">Export hasil CSV</button><button onclick="window.print()">Cetak</button><p id="dataMsg"></p><h3>Batch import formasi custom</h3><p class="muted">JSON array, setiap record: inst, job, unit, q (bilangan positif), education. Ini menggantikan dataset custom, bukan mengubah sumber asli.</p><input type="file" id="customFile" accept=".json,application/json"><button onclick="importCustom()">Import dan simulasikan</button><button onclick="download('template_formasi.json',JSON.stringify([{inst:'Contoh instansi',job:'Contoh jabatan',unit:'Contoh unit',q:5,education:'S-1 ...'}],null,2))">Template JSON</button><p id="customMsg"></p><div class="scroll"><table><thead><tr><th>ID</th><th>Instansi</th><th>Jabatan</th><th>Unit</th><th>Kuota</th></tr></thead><tbody id="database"></tbody></table></div></div></section><section id="national" hidden><div class="panel"><h2>NATIONAL MONITOR</h2><p>Transkripsi lampiran 19 Desember 2026; belum diverifikasi resmi. Rasio instansi bukan rasio formasi.</p><table><thead><tr><th>Instansi</th><th>Pelamar</th><th>Submit</th><th>Kuota</th><th>Rasio</th></tr></thead><tbody id="market"></tbody></table></div></section><section id="strategy" hidden><div class="panel"><h2>STRATEGIC COMPETITION ENGINE</h2><p>Model pilihan pelamar berbasis daya tarik dan kepadatan. Alokasi menggunakan seluruh database, bukan hanya instansi aktif. Semua bobot tanpa data aktual adalah asumsi.</p><p>Batch input: ID;exposure prodi;daya tarik;pelamar aktual;persentase waktu efektif. Exposure dan daya tarik default 1. Observasi opsional: kosongkan kedua kolom terakhir. Persentase waktu efektif adalah estimasi proporsi pendaftaran final yang sudah terjadi, bukan sekadar waktu kalender.</p><textarea id="strategicData" placeholder="1;1.5;0.8;4;50"></textarea><button onclick="applyStrategic()">Validasi & simpan</button><p id="strategicMsg"></p><div id="strategicTable" class="scroll"></div></div></section><section id="method" hidden><div class="panel"><h2>METHODOLOGY · V11</h2><p>Model kondisional, bukan prediksi resmi. Binomial CDF eksak untuk ranking SKD dengan asumsi pesaing independen. Ranking akhir memakai pendekatan distribusi nilai final peserta terseleksi; bukan simulasi ranking individual penuh. Jumlah pesaing memiliki ketidakpastian lognormal. Nilai pribadi memakai shock bersama antar subtes. Ambang, bobot dan pengali kuota dapat diubah sesuai aturan resmi. Peluang administrasi pengguna belum dimodelkan; hasil bersyarat lolos administrasi. Tie-break belum dimodelkan. Jika mode empiris aktif, distribusi SKD yang memenuhi ambang dan peserta finalis diambil dari profil historis berbeda sesuai kecocokan; tidak ada klaim validasi out-of-sample.</p><p>Pool opsional mengalokasikan calon pesaing melalui iterasi pilihan strategis dengan respons kepadatan. P10 adalah persentil peluang kondisional per iterasi, bukan interval keyakinan. Update Gamma-Poisson memakai proporsi pendaftaran efektif dan prior asumsi. Observasi dapat mengubah total pool. Tidak ada jaminan equilibrium unik. Daftar pilihan prodi belum lengkap. Workbook adalah data terkurasi, bukan daftar resmi lengkap. Exposure berkaitan dengan asumsi populasi prodi. Pool nol memakai jumlah prior heuristik rasio instansi. Include/exclude tidak mengubah denominator. Override menggantikan estimasi. Robust adalah rata-rata berbobot baseline dan stress, bukan confidence interval.</p></div></section><section id="prodi" hidden><h2>PRODI INTELLIGENCE</h2><p class="muted">Peta pilihan berdasarkan kualifikasi tertulis pada dataset. Jumlah jalur pendidikan bukan jumlah lulusan atau jumlah pelamar.</p><div id="prodiCards" class="cards"></div><div class="vizgrid"><div class="panel"><h2>Kebutuhan menurut kategori</h2><div id="prodiCategories"></div></div><div class="panel"><h2>Kualifikasi paling sering tercantum</h2><div id="prodiChart"></div></div></div><div class="panel" style="margin-top:14px"><h2>Pencarian jalur pendidikan</h2><div class="toolbar"><input id="prodiQuery" placeholder="Contoh KIMIA / S-1 MANAJEMEN" oninput="prodiUI()"></div><div class="scroll"><table><thead><tr><th>Kualifikasi</th><th>Formasi (alternatif)</th><th>Total kuota terkait*</th></tr></thead><tbody id="prodiTable"></tbody></table></div><small>*Kuota antarprodi saling tumpang tindih, jangan dijumlahkan sebagai total nasional.</small></div></section><section id="historical" hidden><h2>HISTORICAL RESEARCH · 2024</h2><p class="muted">Data empiris parsial hasil ekstraksi laporan. SKD peserta ujian dan hasil integrasi SKD–SKB adalah populasi berbeda. Tidak digunakan sebagai jaminan seleksi 2026.</p><div class="cards" id="historyCards"></div><div class="panel" style="margin-top:14px"><h2>Historical score distribution</h2><div class="toolbar"><select id="histStage" onchange="historyUI()"><option value="skd">SKD · skor valid yang terbaca</option><option value="final">Integrasi · finalis dengan skor lengkap</option></select><input id="histSearch" placeholder="Cari instansi/jabatan" oninput="historyUI()"><select id="histMetric" onchange="historyUI()"><option value="skd">SKD</option><option value="twk">TWK</option><option value="tiu">TIU</option><option value="tkp">TKP</option><option value="skb">SKB (0–100, finalis)</option></select></div><div id="histViz"></div><div class="scroll"><table><thead><tr><th>Instansi / jabatan</th><th>N</th><th>Mean</th><th>SD</th><th>P10</th><th>Median</th><th>P90</th></tr></thead><tbody id="histTable"></tbody></table></div></div><div class="panel" style="margin-top:14px"><h2>Source audit</h2><p id="sourceSummary" class="muted"></p><div class="toolbar"><select id="sourceGroup" onchange="historyUI()"><option value="">Semua folder</option><option value="1">Folder 1</option><option value="2">Folder 2</option><option value="3">Folder 3</option><option value="4">Folder 4</option><option value="5">Subfolder formasi</option></select></div><div class="scroll"><table><thead><tr><th>Dokumen</th><th>Tipe</th><th>Halaman</th><th>Skor valid sebelum dedup</th><th>Status</th></tr></thead><tbody id="sourceTable"></tbody></table></div></div></section><section id="analytics" hidden><h2>RISK ANALYTICS / DECISION LAB</h2><p class="muted">Grafik dihitung dari hasil simulasi, bukan data historis. Pilih formasi di Explorer untuk analisis detail.</p><div id="viz" class="vizgrid"></div></section></main><div class="onboard" id="onboard"><form onsubmit="event.preventDefault();startScore()"><small>CPNS QUANT / V11</small><div class="hero">Mulai dari skor SKD</div><p class="muted">Masukkan tiga nilai. Model langsung menghitung seluruh formasi dengan preset Balanced.</p><label class="field">TWK (0–150)<input id="firstTWK" type="number" min="0" max="150" required></label><label class="field">TIU (0–175)<input id="firstTIU" type="number" min="0" max="175" required></label><label class="field">TKP (0–225)<input id="firstTKP" type="number" min="0" max="225" required></label><div class="score-total"><span>Total SKD</span><strong id="firstTotal">0 / 550</strong></div><button class="primary" type="submit">Analisis formasi</button><p class="muted">SKB pribadi dan persaingan saat ini menggunakan asumsi. Profil historis digunakan jika cocok; preset dan database dapat diubah setelah hasil pertama.</p></form></div>
-<script src="data/formations.js"></script><script src="data/history.js"></script><script src="assets/research.js"></script><script src="assets/app.js"></script></body></html>
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>CPNS Quant V11.1</title>
+    <link rel="stylesheet" href="assets/style.css">
+    <link rel="icon" href="data:," />
+  </head>
+  <body class="closed">
+    <header>
+      <button aria-label="Menu" onclick="menu()">☰</button
+      ><strong><i class="logo">◢</i> CPNS Quant <small>V11.1</small></strong
+      ><select aria-label="Dataset" id="dataset" onchange="switchDataset(this.value)">
+        <option value="kimia">S1 Kimia / Umum · V10</option>
+        <option value="workbook">Workbook lintas prodi</option>
+        <option value="kementan">Kementan 2026 · 1.013 formasi</option>
+        <option value="custom">Database custom</option></select
+      ><button onclick="openScore()">Edit SKD</button
+      ><button class="primary" onclick="run()">▷ Run</button>
+    </header>
+    <aside id="nav"></aside>
+    <button id="veil" aria-label="Tutup menu" onclick="menu()"></button>
+    <main>
+      <div class="line">
+        <h1 id="title">Decision Overview</h1>
+        <span role="status" id="status">Siap</span>
+      </div>
+      <progress aria-label="Progres simulasi" id="progress" max="245" value="0"></progress>
+      <section id="overview">
+        <div id="cards" class="cards"></div>
+        <div class="vizgrid" id="highlight"></div>
+      </section>
+      <section id="screener">
+        <div class="panel">
+          <div class="line">
+            <h2>Formasi Screener</h2>
+            <button onclick="show('universe')">Atur cakupan →</button>
+          </div>
+          <details>
+            <summary id="scopeSummary"></summary>
+            <div class="toolbar">
+              <label class="dataset-select"
+                >Prodi / jenjang
+                <input
+                  id="eduFilter"
+                  placeholder="Contoh: KIMIA"
+                  onchange="applyEduFilter()" /></label
+              ><label class="dataset-select"
+                >Kategori
+                <select id="categoryFilter" onchange="applyEduFilter()">
+                  <option value="Umum">Umum</option>
+                  <option value="">Semua (verifikasi syarat)</option>
+                  <option value="Cumlaude">Cumlaude</option>
+                  <option value="Disabilitas">Disabilitas</option>
+                  <option value="Papua">Papua</option>
+                </select></label
+              ><button onclick="cancelRun()">Hentikan</button>
+            </div>
+          </details>
+          <details id="filters" open>
+            <summary>Telusuri & filter</summary>
+            <div class="toolbar">
+              <input
+                id="search"
+                placeholder="Cari jabatan / unit / instansi"
+                oninput="render()"
+              /><select aria-label="Instansi" id="filter" onchange="render()">
+                <option value="">Semua instansi</option></select
+              ><select aria-label="Urutan" id="sort" onchange="render()">
+                <option value="robust">Robust score</option>
+                <option value="p10">P10 peluang</option>
+                <option value="p">Peluang model</option>
+                <option value="ratio">Rasio terendah</option>
+                <option value="q">Kuota terbesar</option></select
+              ><label
+                ><input type="checkbox" id="watchOnly" onchange="render()" />
+                Watchlist</label
+              >
+            </div>
+          </details>
+          <div class="scroll">
+            <table>
+              <thead>
+                <tr>
+                  <th>#</th>
+                  <th>Jabatan / penempatan</th>
+                  <th>Kuota</th>
+                  <th>Est. pesaing</th>
+                  <th>Robust</th>
+                  <th>Peluang</th>
+                  <th>★</th>
+                </tr>
+              </thead>
+              <tbody id="ranking"></tbody>
+            </table>
+          </div>
+          <div class="toolbar">
+            <button
+              aria-label="Halaman sebelumnya"
+              onclick="
+                page = Math.max(0, page - 1);
+                render(false);
+              "
+            >
+              ‹</button
+            ><span id="pages"></span
+            ><button
+              aria-label="Halaman berikut"
+              onclick="
+                page++;
+                render(false);
+              "
+            >
+              ›
+            </button>
+          </div>
+        </div>
+      </section>
+      <section hidden id="focus">
+        <button onclick="show('screener', false)">← Screener</button>
+        <div class="vizgrid">
+          <div id="detail" class="panel"></div>
+          <div id="distribution"></div>
+        </div>
+      </section>
+      <section id="universe" hidden>
+        <div class="panel">
+          <h2>SIMULATION UNIVERSE</h2>
+          <p>
+            Pilih instansi yang ingin disimulasikan. Filter prodi adalah
+            pencarian teks, bukan verifikasi ijazah. Database lengkap tetap
+            tersimpan.
+          </p>
+          <div class="toolbar">
+            <button onclick="setScope(true)">Pilih semua</button
+            ><button onclick="setScope(false)">Kosongkan</button
+            ><button
+              class="primary"
+              onclick="
+                show('overview');
+                run();
+              "
+            >
+              Simulasi pilihan
+            </button>
+          </div>
+          <div id="scopeList"></div>
+          <p id="scopeCount" class="teal"></p>
+        </div>
+      </section>
+      <section id="settings" hidden>
+        <div class="panel">
+          <h2>Preset simulasi</h2>
+          <button onclick="preset('balanced')">Balanced</button
+          ><button onclick="preset('conservative')">Conservative</button
+          ><button onclick="preset('optimistic')">Optimistic</button>
+          <p id="profileLine"></p>
+          <p id="coverageLine"></p>
+          <p class="muted">
+            SKD = TWK + TIU + TKP. Ambang default hanya asumsi konfigurasi,
+            verifikasi aturan seleksi.
+          </p>
+          <div id="fields"></div>
+          <button
+            onclick="
+              save();
+              run();
+            "
+            class="primary"
+          >
+            Simpan & simulasi</button
+          ><button onclick="resetScores()">Preset skor 450</button>
+          <p class="warn">
+            Kalibrasi historis opsional menggunakan profil yang cocok dan sampel
+            memadai. Parameter jumlah pelamar, SKB pribadi, serta skor 2026
+            tetap asumsi. Semua peluang bersifat kondisional.
+          </p>
+        </div>
+      </section>
+      <section id="data" hidden>
+        <div class="panel">
+          <button onclick="show('national')">National Monitor</button
+          ><button onclick="show('historical')">Audit sumber 2024</button>
+          <h2>Data formasi</h2>
+          <p>
+            Override jumlah pesaing final (termasuk pengguna), satu baris per
+            ID: <code>id;jumlah</code>. Kosongkan untuk kembali ke estimasi.
+          </p>
+          <textarea id="overrides"></textarea
+          ><button onclick="applyOverrides()">Validasi & simpan</button
+          ><button
+            onclick="download('formasi.json', JSON.stringify(rows, null, 2))"
+          >
+            Export database</button
+          ><button onclick="exportResults()">Export hasil CSV</button
+          ><button onclick="window.print()">Cetak</button>
+          <p id="dataMsg"></p>
+          <h3>Batch import formasi custom</h3>
+          <p class="muted">
+            JSON array, setiap record: inst, job, unit, q (bilangan positif),
+            education. Ini menggantikan dataset custom, bukan mengubah sumber
+            asli.
+          </p>
+          <input
+            type="file"
+            id="customFile"
+            accept=".json,application/json"
+          /><button onclick="importCustom()">Import dan simulasikan</button
+          ><button
+            onclick="
+              download(
+                'template_formasi.json',
+                JSON.stringify(
+                  [
+                    {
+                      inst: 'Contoh instansi',
+                      job: 'Contoh jabatan',
+                      unit: 'Contoh unit',
+                      q: 5,
+                      education: 'S-1 ...',
+                    },
+                  ],
+                  null,
+                  2,
+                ),
+              )
+            "
+          >
+            Template JSON
+          </button>
+          <p id="customMsg"></p>
+          <div class="scroll">
+            <table>
+              <thead>
+                <tr>
+                  <th>ID</th>
+                  <th>Instansi</th>
+                  <th>Jabatan</th>
+                  <th>Unit</th>
+                  <th>Kuota</th>
+                </tr>
+              </thead>
+              <tbody id="database"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+      <section id="national" hidden>
+        <div class="panel">
+          <h2>NATIONAL MONITOR</h2>
+          <p>
+            Transkripsi lampiran 19 Desember 2026; belum diverifikasi resmi.
+            Rasio instansi bukan rasio formasi.
+          </p>
+          <table>
+            <thead>
+              <tr>
+                <th>Instansi</th>
+                <th>Pelamar</th>
+                <th>Submit</th>
+                <th>Kuota</th>
+                <th>Rasio</th>
+              </tr>
+            </thead>
+            <tbody id="market"></tbody>
+          </table>
+        </div>
+      </section>
+      <section id="strategy" hidden>
+        <div class="panel">
+          <h2>STRATEGIC COMPETITION ENGINE</h2>
+          <p>
+            Model pilihan pelamar berbasis daya tarik dan kepadatan. Alokasi
+            menggunakan seluruh database, bukan hanya instansi aktif. Semua
+            bobot tanpa data aktual adalah asumsi.
+          </p>
+          <p>
+            Batch input: ID;exposure prodi;daya tarik;pelamar aktual;persentase
+            waktu efektif. Exposure dan daya tarik default 1. Observasi
+            opsional: kosongkan kedua kolom terakhir. Persentase waktu efektif
+            adalah estimasi proporsi pendaftaran final yang sudah terjadi, bukan
+            sekadar waktu kalender.
+          </p>
+          <textarea id="strategicData" placeholder="1;1.5;0.8;4;50"></textarea
+          ><button onclick="applyStrategic()">Validasi & simpan</button>
+          <p id="strategicMsg"></p>
+          <div id="strategicTable" class="scroll"></div>
+        </div>
+      </section>
+      <section id="method" hidden>
+        <div class="panel">
+          <h2>METHODOLOGY · V11</h2>
+          <p>
+            Model kondisional, bukan prediksi resmi. Binomial CDF eksak untuk
+            ranking SKD dengan asumsi pesaing independen. Ranking akhir memakai
+            pendekatan distribusi nilai final peserta terseleksi; bukan simulasi
+            ranking individual penuh. Jumlah pesaing memiliki ketidakpastian
+            lognormal. Nilai pribadi memakai shock bersama antar subtes. Ambang,
+            bobot dan pengali kuota dapat diubah sesuai aturan resmi. Peluang
+            administrasi pengguna belum dimodelkan; hasil bersyarat lolos
+            administrasi. Tie-break belum dimodelkan. Jika mode empiris aktif,
+            distribusi SKD yang memenuhi ambang dan peserta finalis diambil dari
+            profil historis berbeda sesuai kecocokan; tidak ada klaim validasi
+            out-of-sample.
+          </p>
+          <p>
+            Pool opsional mengalokasikan calon pesaing melalui iterasi pilihan
+            strategis dengan respons kepadatan. P10 adalah persentil peluang
+            kondisional per iterasi, bukan interval keyakinan. Update
+            Gamma-Poisson memakai proporsi pendaftaran efektif dan prior asumsi.
+            Observasi dapat mengubah total pool. Tidak ada jaminan equilibrium
+            unik. Daftar pilihan prodi belum lengkap. Workbook adalah data
+            terkurasi, bukan daftar resmi lengkap. Exposure berkaitan dengan
+            asumsi populasi prodi. Pool nol memakai jumlah prior heuristik rasio
+            instansi. Include/exclude tidak mengubah denominator. Override
+            menggantikan estimasi. Robust adalah rata-rata berbobot baseline dan
+            stress, bukan confidence interval.
+          </p>
+        </div>
+      </section>
+      <section id="prodi" hidden>
+        <h2>PRODI INTELLIGENCE</h2>
+        <p class="muted">
+          Peta pilihan berdasarkan kualifikasi tertulis pada dataset. Jumlah
+          jalur pendidikan bukan jumlah lulusan atau jumlah pelamar.
+        </p>
+        <div id="prodiCards" class="cards"></div>
+        <div class="vizgrid">
+          <div class="panel">
+            <h2>Kebutuhan menurut kategori</h2>
+            <div id="prodiCategories"></div>
+          </div>
+          <div class="panel">
+            <h2>Kualifikasi paling sering tercantum</h2>
+            <div id="prodiChart"></div>
+          </div>
+        </div>
+        <div class="panel" style="margin-top: 14px">
+          <h2>Pencarian jalur pendidikan</h2>
+          <div class="toolbar">
+            <input
+              id="prodiQuery"
+              placeholder="Contoh KIMIA / S-1 MANAJEMEN"
+              oninput="prodiUI()"
+            />
+          </div>
+          <div class="scroll">
+            <table>
+              <thead>
+                <tr>
+                  <th>Kualifikasi</th>
+                  <th>Formasi (alternatif)</th>
+                  <th>Total kuota terkait*</th>
+                </tr>
+              </thead>
+              <tbody id="prodiTable"></tbody>
+            </table>
+          </div>
+          <small
+            >*Kuota antarprodi saling tumpang tindih, jangan dijumlahkan sebagai
+            total nasional.</small
+          >
+        </div>
+      </section>
+      <section id="historical" hidden>
+        <h2>HISTORICAL RESEARCH · 2024</h2>
+        <p class="muted">
+          Data empiris parsial hasil ekstraksi laporan. SKD peserta ujian dan
+          hasil integrasi SKD–SKB adalah populasi berbeda. Tidak digunakan
+          sebagai jaminan seleksi 2026.
+        </p>
+        <div class="cards" id="historyCards"></div>
+        <div class="panel" style="margin-top: 14px">
+          <h2>Historical score distribution</h2>
+          <div class="toolbar">
+            <select id="histStage" onchange="historyUI()">
+              <option value="skd">SKD · skor valid yang terbaca</option>
+              <option value="final">
+                Integrasi · finalis dengan skor lengkap
+              </option></select
+            ><input
+              id="histSearch"
+              placeholder="Cari instansi/jabatan"
+              oninput="historyUI()"
+            /><select id="histMetric" onchange="historyUI()">
+              <option value="skd">SKD</option>
+              <option value="twk">TWK</option>
+              <option value="tiu">TIU</option>
+              <option value="tkp">TKP</option>
+              <option value="skb">SKB (0–100, finalis)</option>
+            </select>
+          </div>
+          <div id="histViz"></div>
+          <div class="scroll">
+            <table>
+              <thead>
+                <tr>
+                  <th>Instansi / jabatan</th>
+                  <th>N</th>
+                  <th>Mean</th>
+                  <th>SD</th>
+                  <th>P10</th>
+                  <th>Median</th>
+                  <th>P90</th>
+                </tr>
+              </thead>
+              <tbody id="histTable"></tbody>
+            </table>
+          </div>
+        </div>
+        <div class="panel" style="margin-top: 14px">
+          <h2>Source audit</h2>
+          <p id="sourceSummary" class="muted"></p>
+          <div class="toolbar">
+            <select id="sourceGroup" onchange="historyUI()">
+              <option value="">Semua folder</option>
+              <option value="1">Folder 1</option>
+              <option value="2">Folder 2</option>
+              <option value="3">Folder 3</option>
+              <option value="4">Folder 4</option>
+              <option value="5">Subfolder formasi</option>
+            </select>
+          </div>
+          <div class="scroll">
+            <table>
+              <thead>
+                <tr>
+                  <th>Dokumen</th>
+                  <th>Tipe</th>
+                  <th>Halaman</th>
+                  <th>Skor valid sebelum dedup</th>
+                  <th>Status</th>
+                </tr>
+              </thead>
+              <tbody id="sourceTable"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+      <section id="analytics" hidden>
+        <label>Perbandingan <select id="comparison" onchange="visuals()"><option value="sample">Sampel merata sepanjang peringkat</option><option value="best">Lima robust tertinggi</option></select></label>
+        <p class="muted">
+          Grafik dihitung dari hasil simulasi, bukan data historis. Pilih
+          formasi di Screener untuk analisis detail.
+        </p>
+        <div id="viz" class="vizgrid"></div>
+      </section>
+    </main>
+    <nav id="bottom"></nav>
+    <div class="onboard" id="onboard">
+      <form
+        onsubmit="
+          event.preventDefault();
+          startScore();
+        "
+      >
+        <small>◢　CPNS QUANT　 /　 V11.1</small>
+        <div class="hero">Mulai dari skor SKD</div>
+        <p class="muted">
+          Masukkan tiga nilai. Model langsung menghitung seluruh formasi dengan
+          preset Balanced.
+        </p>
+        <label class="field"
+          >TWK (0–150)<input
+            id="firstTWK"
+            inputmode="numeric"
+            type="number"
+            min="0"
+            max="150"
+            required /></label
+        ><label class="field"
+          >TIU (0–175)<input
+            id="firstTIU"
+            inputmode="numeric"
+            type="number"
+            min="0"
+            max="175"
+            required /></label
+        ><label class="field"
+          >TKP (0–225)<input
+            id="firstTKP"
+            inputmode="numeric"
+            type="number"
+            min="0"
+            max="225"
+            required
+        /></label>
+        <div class="score-total">
+          <span>Total SKD</span><strong id="firstTotal">0 / 550</strong>
+        </div>
+        <button class="primary" type="submit">Analisis Formasi →</button>
+        <p class="muted">
+          SKB pribadi dan persaingan saat ini menggunakan asumsi. Profil
+          historis digunakan jika cocok; preset dan database dapat diubah
+          setelah hasil pertama.
+        </p>
+      </form>
+    </div>
+    <script src="data/formations.js"></script>
+    <script src="data/history.js"></script>
+    <script src="assets/research.js"></script>
+    <script src="assets/workspace.js"></script>
+    <script src="assets/app.js"></script>
+  </body>
+</html>

@@ -15,7 +15,7 @@ get('dataset').value='kimia';get('sort').value='robust';get('histStage').value='
 const doc={getElementById:id=>elements.get(id)||null,querySelectorAll(s){if(s==='#fields input')return [...elements].filter(([k])=>k.startsWith('cfg_')).map(([k,v])=>v);return []},body:{classList:{add(){}}}};
 const localStorage={getItem(){return null},setItem(){}};
 const context=vm.createContext({console,document:doc,localStorage,innerWidth:390,Math,URL,Blob,Worker:undefined,setTimeout,clearTimeout});
-for(const f of ['data/formations.js','data/history.js','assets/research.js','assets/app.js'])vm.runInContext(fs.readFileSync(path.join(root,f),'utf8'),context,{filename:f});
+for(const f of ['data/formations.js','data/history.js','assets/research.js','assets/workspace.js','assets/app.js'])vm.runInContext(fs.readFileSync(path.join(root,f),'utf8'),context,{filename:f});
 assert.equal(vm.runInContext('rows.length',context),1281);
 get('firstTWK').value='100';get('firstTIU').value='150';get('firstTKP').value='200';
 get('cfg_iterations').value='100';

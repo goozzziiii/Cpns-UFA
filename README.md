@@ -1,6 +1,12 @@
-# CPNS Quant V11 — Empirical Decision Terminal
+# CPNS Quant V11.1 — Graphite Decision Workspace
 
 Static, offline-capable, mobile-responsive decision-support prototype. No server, API key, personal applicant dataset, external CDN, or runtime Python required for the site.
+
+## Graphite workspace
+
+Navigation, the screener and SVG plots live in `assets/workspace.js`. Simulation and worker fallback remain in `assets/app.js`. Risk Analytics samples five evenly spaced ranks by default. Choose the top five for a closer comparison. The frontier always uses all simulated formations. Open the scope summary to change qualification and category.
+
+For browser regression tests, serve the repository with `python -m http.server 8000` and run `TEST_URL=http://localhost:8000/ python tests/workspace.py` with Playwright and Chromium installed.
 
 ## Quick start
 
